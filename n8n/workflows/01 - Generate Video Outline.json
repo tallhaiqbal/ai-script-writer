@@ -1,0 +1,206 @@
+{
+  "name": "01 - Generate Video Outline",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "generate-outline",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "1230f3f9-4e51-41a4-976b-6b2374a0949b",
+      "name": "POST /generate-outline",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        -80,
+        16
+      ],
+      "webhookId": "08bb96ec-62ac-4060-98f6-01e9c8cab42f"
+    },
+    {
+      "parameters": {
+        "jsCode": "const body = $json.body ?? $json;\nconst title = String(body.title ?? '').trim();\n\nif (!title) {\n  throw new Error('Video title is required');\n}\n\nreturn [{ json: { title } }];"
+      },
+      "id": "7675b8e5-7ad9-4ca9-b59d-a3897fc44084",
+      "name": "Validate Title",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        160,
+        16
+      ]
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Create a clear module-by-module outline for a YouTube video.\n\nVIDEO TITLE:\n{{ $json.title }}\n\nRules:\n- Generate only the outline. Do NOT write the script.\n- Choose a sensible number of modules for the topic.\n- Module 1 should usually be a strong hook/introduction.\n- Main modules should each cover one distinct idea.\n- Avoid repetition between modules.\n- Add a short conclusion/CTA module when appropriate.\n- Keep module titles concise.\n- key_points should clearly tell the later Script Generator what to cover.\n- module_number must start at 1 and increase sequentially.\n- Return only the structured JSON required by the output schema.",
+        "hasOutputParser": true,
+        "batching": {}
+      },
+      "id": "12ff3b3c-a2d3-4323-bc34-73b44bb59f42",
+      "name": "Generate Outline",
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.7,
+      "position": [
+        400,
+        16
+      ]
+    },
+    {
+      "parameters": {
+        "jsonSchemaExample": "{\n  \"video_title\": \"Example Video Title\",\n  \"modules\": [\n    {\n      \"module_number\": 1,\n      \"title\": \"Hook\",\n      \"purpose\": \"Open with a strong reason for the viewer to keep watching.\",\n      \"key_points\": [\n        \"Introduce the central problem or question\",\n        \"Set up what the viewer will learn\"\n      ]\n    },\n    {\n      \"module_number\": 2,\n      \"title\": \"Main Idea\",\n      \"purpose\": \"Explain the first major idea.\",\n      \"key_points\": [\n        \"Explain the idea clearly\",\n        \"Give useful context or an example\"\n      ]\n    }\n  ]\n}"
+      },
+      "id": "3d802324-8d9f-445d-85bd-09fd594efdf5",
+      "name": "Outline Schema",
+      "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
+      "typeVersion": 1.3,
+      "position": [
+        640,
+        256
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "c1a629b2-c6c4-4172-845c-cc4d8159eb5c",
+              "name": "outline",
+              "value": "={{ $json.output ?? $json }}",
+              "type": "object"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "2f87ec08-8d5c-4a27-a7ab-163a1d99c414",
+      "name": "Build Response",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        704,
+        16
+      ]
+    },
+    {
+      "parameters": {
+        "options": {
+          "responseCode": 200
+        }
+      },
+      "id": "7e2deb90-b7f5-43b6-bef0-42d7a4ed9050",
+      "name": "Return Outline",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.4,
+      "position": [
+        944,
+        16
+      ]
+    },
+    {
+      "parameters": {
+        "modelName": "models/gemini-3.5-flash",
+        "options": {
+          "temperature": 0.3
+        }
+      },
+      "id": "0ba7dba4-149d-424f-b69c-628a9484b634",
+      "name": "Gemini 3.5 Flash",
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1,
+      "position": [
+        368,
+        256
+      ],
+      "credentials": {
+        "googlePalmApi": {
+          "id": "uPgxzywEP0C6ij6n",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "POST /generate-outline": {
+      "main": [
+        [
+          {
+            "node": "Validate Title",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validate Title": {
+      "main": [
+        [
+          {
+            "node": "Generate Outline",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Outline Schema": {
+      "ai_outputParser": [
+        [
+          {
+            "node": "Generate Outline",
+            "type": "ai_outputParser",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Generate Outline": {
+      "main": [
+        [
+          {
+            "node": "Build Response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Response": {
+      "main": [
+        [
+          {
+            "node": "Return Outline",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gemini 3.5 Flash": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Generate Outline",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": false
+  },
+  "versionId": "1245a090-e821-483d-bb9a-72670cb0512f",
+  "meta": {
+    "instanceId": "4f9ff9f6ba768e6821cc0811de7ca25c4b7513ab499a71a2475fa34e0a87f61a"
+  },
+  "nodeGroups": [],
+  "id": "96f2FHt8otG8n4WY",
+  "tags": []
+}

@@ -1,0 +1,207 @@
+{
+  "name": "02 - Generate Full Video Script",
+  "nodes": [
+    {
+      "parameters": {
+        "jsCode": "const body = $json.body ?? $json;\n\nconst input = Array.isArray(body) ? body[0] : body;\n\nconst approvedOutline = input.outline ?? input.approved_outline;\n\nconst title = String(\n  approvedOutline?.video_title ??\n  approvedOutline?.title ??\n  input.video_title ??\n  input.title ??\n  ''\n).trim();\n\nif (!title) {\n  throw new Error('Video title is required');\n}\n\nif (\n  !approvedOutline ||\n  !Array.isArray(approvedOutline.modules) ||\n  approvedOutline.modules.length === 0\n) {\n  throw new Error('outline.modules must be a non-empty array');\n}\n\nreturn [\n  {\n    json: {\n      title,\n      approved_outline: approvedOutline\n    }\n  }\n];;"
+      },
+      "id": "33a433e7-0d0d-489e-9416-fda7596da8b6",
+      "name": "Validate Input",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        112,
+        640
+      ]
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Write the complete YouTube video script based on the approved outline below.\n\nVIDEO TITLE:\n{{ $json.title }}\n\nAPPROVED OUTLINE:\n{{ JSON.stringify($json.approved_outline) }}\n\nRules:\n- Generate the FULL script in one response.\n- Follow the approved outline exactly and preserve the same module order.\n- Write a complete script for every module in the outline.\n- Each module should focus only on its assigned purpose and key points.\n- Avoid unnecessary repetition between modules.\n- Maintain smooth transitions between modules.\n- Keep the narration natural, engaging, clear, and suitable for spoken YouTube content.\n- Do not mention internal instructions, JSON, or the words \"purpose\" or \"key points\".\n- Do not invent extra modules unless absolutely necessary.\n- Keep module numbers and titles aligned with the approved outline.\n- Return only the structured JSON required by the output schema.",
+        "hasOutputParser": true,
+        "batching": {}
+      },
+      "id": "86685e6c-56ef-40e9-b0a0-6f953c7b72c9",
+      "name": "Generate Full Script",
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.7,
+      "position": [
+        384,
+        640
+      ]
+    },
+    {
+      "parameters": {
+        "jsonSchemaExample": "{\n  \"video_title\": \"Example Video Title\",\n  \"modules\": [\n    {\n      \"module_number\": 1,\n      \"title\": \"Hook\",\n      \"script\": \"Complete narration for module 1.\"\n    },\n    {\n      \"module_number\": 2,\n      \"title\": \"Main Idea\",\n      \"script\": \"Complete narration for module 2.\"\n    }\n  ]\n}"
+      },
+      "id": "6bbc014e-483a-4914-a633-2beaf498fe21",
+      "name": "Full Script Schema",
+      "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
+      "typeVersion": 1.3,
+      "position": [
+        640,
+        880
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "31299ed4-ea90-4421-b442-c51ea4d03418",
+              "name": "script",
+              "value": "={{ $json.output ?? $json }}",
+              "type": "object"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "1dc57646-7aab-4156-8fb0-f85c9ab6cb2a",
+      "name": "Build Response",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        672,
+        640
+      ]
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "generate-script",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "632e2d5e-6445-4ab9-bd75-56aca132b527",
+      "name": "POST /generate-script1",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        -128,
+        640
+      ],
+      "webhookId": "3d2d6a2c-63a1-4276-874e-df2684a93878"
+    },
+    {
+      "parameters": {
+        "options": {
+          "responseCode": 200
+        }
+      },
+      "id": "6f3291ee-26c7-46eb-9808-cc49a2670263",
+      "name": "Return Complete Script1",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.4,
+      "position": [
+        928,
+        640
+      ]
+    },
+    {
+      "parameters": {
+        "modelName": "models/gemini-3.6-flash",
+        "options": {
+          "temperature": 0.5
+        }
+      },
+      "id": "29e24028-b8a1-4770-a40b-651c3f828ca1",
+      "name": "Gemini 3.5 Flash",
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1,
+      "position": [
+        336,
+        864
+      ],
+      "credentials": {
+        "googlePalmApi": {
+          "id": "uPgxzywEP0C6ij6n",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Validate Input": {
+      "main": [
+        [
+          {
+            "node": "Generate Full Script",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Full Script Schema": {
+      "ai_outputParser": [
+        [
+          {
+            "node": "Generate Full Script",
+            "type": "ai_outputParser",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Generate Full Script": {
+      "main": [
+        [
+          {
+            "node": "Build Response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Response": {
+      "main": [
+        [
+          {
+            "node": "Return Complete Script1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "POST /generate-script1": {
+      "main": [
+        [
+          {
+            "node": "Validate Input",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gemini 3.5 Flash": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Generate Full Script",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": false
+  },
+  "versionId": "914f2f4b-d753-48f6-a5d9-8b8ae6a26ae8",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "4f9ff9f6ba768e6821cc0811de7ca25c4b7513ab499a71a2475fa34e0a87f61a"
+  },
+  "nodeGroups": [],
+  "id": "tmaexsXC1dFNQe8U",
+  "tags": []
+}

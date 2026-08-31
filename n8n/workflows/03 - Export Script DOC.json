@@ -1,0 +1,113 @@
+{
+  "name": "03 - Export Script DOC",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "export-script",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "d81ab305-950f-47f7-8218-9a722796c14f",
+      "name": "POST /export-script",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        -352,
+        240
+      ],
+      "webhookId": "53ff84a4-a5d4-4141-8f56-0f0f914d72f5"
+    },
+    {
+      "parameters": {
+        "jsCode": "const body = $json.body ?? $json;\n\n// Accept either:\n// { title, script: { video_title, modules } }\n// OR directly { video_title, modules }\nconst scriptObj = body.script ?? body;\nconst title = String(\n  body.title ??\n  scriptObj.video_title ??\n  'Video Script'\n).trim();\n\nconst modules = scriptObj.modules;\n\nif (!Array.isArray(modules) || modules.length === 0) {\n  throw new Error('script.modules must be a non-empty array');\n}\n\nreturn [{\n  json: {\n    title,\n    modules\n  }\n}];"
+      },
+      "id": "de8e915c-764b-490b-83b6-cb1c4502c9b8",
+      "name": "Validate Script",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -112,
+        240
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const title = String($json.title || 'Video Script');\nconst modules = $json.modules || [];\n\nconst escapeHtml = (value = '') =>\n  String(value)\n    .replace(/&/g, '&amp;')\n    .replace(/</g, '&lt;')\n    .replace(/>/g, '&gt;')\n    .replace(/\"/g, '&quot;')\n    .replace(/'/g, '&#039;');\n\nconst slugify = (value) =>\n  String(value)\n    .toLowerCase()\n    .replace(/[^a-z0-9]+/g, '-')\n    .replace(/^-+|-+$/g, '')\n    .slice(0, 80) || 'video-script';\n\nconst moduleHtml = modules\n  .sort((a, b) => Number(a.module_number ?? 0) - Number(b.module_number ?? 0))\n  .map((m, index) => {\n    const number = m.module_number ?? index + 1;\n    const moduleTitle = escapeHtml(m.title ?? `Module ${number}`);\n    const script = escapeHtml(m.script ?? '');\n\n    const paragraphs = script\n      .split(/\\n\\s*\\n|\\n/)\n      .map(p => p.trim())\n      .filter(Boolean)\n      .map(p => `<p>${p}</p>`)\n      .join('\\n');\n\n    return `\n      <section class=\"module\">\n        <h2>Module ${number} — ${moduleTitle}</h2>\n        ${paragraphs}\n      </section>\n    `;\n  })\n  .join('\\n');\n\nconst html = `<!DOCTYPE html>\n<html xmlns:o=\"urn:schemas-microsoft-com:office:office\"\n      xmlns:w=\"urn:schemas-microsoft-com:office:word\"\n      xmlns=\"http://www.w3.org/TR/REC-html40\">\n<head>\n<meta charset=\"UTF-8\">\n<meta name=\"ProgId\" content=\"Word.Document\">\n<meta name=\"Generator\" content=\"n8n\">\n<title>${escapeHtml(title)}</title>\n<style>\n  body {\n    font-family: Arial, sans-serif;\n    font-size: 11pt;\n    line-height: 1.55;\n    margin: 48px;\n    color: #111;\n  }\n  h1 {\n    font-size: 22pt;\n    margin-bottom: 28px;\n  }\n  h2 {\n    font-size: 15pt;\n    margin-top: 26px;\n    margin-bottom: 12px;\n  }\n  p {\n    margin: 0 0 10px 0;\n  }\n  .module {\n    page-break-inside: avoid;\n  }\n</style>\n</head>\n<body>\n  <h1>${escapeHtml(title)}</h1>\n  ${moduleHtml}\n</body>\n</html>`;\n\nconst fileName = `${slugify(title)}.doc`;\nconst data = Buffer.from(html, 'utf8').toString('base64');\n\nreturn [{\n  json: {\n    file_name: fileName\n  },\n  binary: {\n    data: {\n      data,\n      mimeType: 'application/msword',\n      fileName\n    }\n  }\n}];"
+      },
+      "id": "45242b22-9aea-4a25-8794-871f6d2f58da",
+      "name": "Build Word Document",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        160,
+        240
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "binary",
+        "responseDataSource": "data",
+        "options": {
+          "responseCode": 200
+        }
+      },
+      "id": "df159fdf-eb2a-4811-9396-5542d05701e2",
+      "name": "Return DOC File",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.4,
+      "position": [
+        432,
+        240
+      ]
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "POST /export-script": {
+      "main": [
+        [
+          {
+            "node": "Validate Script",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validate Script": {
+      "main": [
+        [
+          {
+            "node": "Build Word Document",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Word Document": {
+      "main": [
+        [
+          {
+            "node": "Return DOC File",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "a7314db5-93e1-450a-a18b-873492de1079",
+  "meta": {
+    "instanceId": "4f9ff9f6ba768e6821cc0811de7ca25c4b7513ab499a71a2475fa34e0a87f61a"
+  },
+  "nodeGroups": [],
+  "id": "Sgz727acDXjFwrRl",
+  "tags": []
+}

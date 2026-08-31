@@ -1,0 +1,28 @@
+# Dependencies
+node_modules/
+
+# Builds
+dist/
+
+# Environment files
+.env
+.env.local
+.env.development
+.env.production
+.env.*.local
+
+# Keep example env
+!.env.example
+
+# Logs
+*.log
+npm-debug.log*
+
+# n8n / database data
+n8n_data/
+postgres_data/
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.vscode/
