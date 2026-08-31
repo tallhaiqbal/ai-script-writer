@@ -1,6 +1,6 @@
 # ScriptAI — AI Video Script Generator
 
-A clean, minimalist, ChatGPT-inspired single-page web application for generating structured YouTube video scripts using n8n webhook workflows.
+A clean, minimalist, single-page web application for generating structured YouTube video scripts using n8n webhook workflows.
 
 Built with **React**, **Vite**, **Tailwind CSS**, and **Axios**.
 
